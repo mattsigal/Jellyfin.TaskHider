@@ -9,7 +9,12 @@ Plugins often register background tasks that you might never intend to run manua
 ## Screenshots
 
 The plug-in UI showing an assortment of both visible and hidden tasks:
+
 <img width="2077" height="1055" alt="2026-12-08_21-57-10_brave" src="https://github.com/user-attachments/assets/6829a130-d212-43a8-bbd3-19c823006f17" />
+
+Filtered list via Moonfin's Administration panel:
+
+<img width="2534" height="1529" alt="2026-12-08_22-02-28_moonfin" src="https://github.com/user-attachments/assets/255c403c-a407-4932-8e8b-c6fd6b79146e" />
 
 ## Features
 

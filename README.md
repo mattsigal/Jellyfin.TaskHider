@@ -1,10 +1,15 @@
-# Jellyfin.TaskHider
+# Jellyfin TaskHider
 
 A lightweight Jellyfin server plugin that lets you hide individual vanilla (`Jellyfin Base`) and plugin-provided scheduled tasks from the **Scheduled Tasks** dashboard — without disabling them.
 
 ## Why?
 
 Plugins often register background tasks that you might never intend to run manually, cluttering **Dashboard -> Scheduled Tasks** and making it easy to trigger the wrong task by misclicking its play button. Task Hider removes chosen tasks from the dashboard list across all clients while leaving their triggers, schedules, and API endpoints untouched.
+
+## Screenshots
+
+The plug-in UI showing an assortment of both visible and hidden tasks:
+<img width="2077" height="1055" alt="2026-12-08_21-57-10_brave" src="https://github.com/user-attachments/assets/6829a130-d212-43a8-bbd3-19c823006f17" />
 
 ## Features
 

@@ -1,0 +1,11 @@
+[
+  {
+    "guid": "d4f6a8b2-7c3e-4e91-a215-8f0c3b6d4e19",
+    "name": "Task Hider",
+    "description": "Hide selected vanilla and plugin scheduled tasks from the Scheduled Tasks dashboard without disabling them.",
+    "overview": "Adds a sortable, filterable dashboard table to hide unwanted Jellyfin and plugin scheduled tasks across all clients while keeping their schedules and API endpoints intact.",
+    "owner": "mattsigal",
+    "category": "Administration",
+    "versions": []
+  }
+]

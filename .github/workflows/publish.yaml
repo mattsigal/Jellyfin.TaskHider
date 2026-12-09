@@ -1,0 +1,126 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_VERSION: '9.0.x'
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      release-version: ${{ steps.extract-version.outputs.version }}
+      tag-name: ${{ steps.extract-version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract Version
+        id: extract-version
+        run: |
+          TAG_NAME=${GITHUB_REF#refs/tags/}
+          VERSION=${TAG_NAME#v}
+          if [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            VERSION="$VERSION.0"
+          fi
+          echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Setup .NET (${{ env.DOTNET_VERSION }})
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Test & Publish
+        run: |
+          dotnet test -c Release
+          dotnet publish Jellyfin.TaskHider/Jellyfin.TaskHider.csproj \
+            --configuration Release \
+            --output publish \
+            -p:Version=${{ steps.extract-version.outputs.version }} \
+            -p:AssemblyVersion=${{ steps.extract-version.outputs.version }} \
+            -p:FileVersion=${{ steps.extract-version.outputs.version }}
+
+      - name: Package Zip
+        run: |
+          cd publish
+          zip "Jellyfin.TaskHider-v${{ steps.extract-version.outputs.version }}.zip" Jellyfin.TaskHider.dll
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jellyfin.TaskHider-v${{ steps.extract-version.outputs.version }}
+          path: publish/Jellyfin.TaskHider-v${{ steps.extract-version.outputs.version }}.zip
+
+  publish:
+    name: publish v${{ needs.build.outputs.release-version }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Jellyfin.TaskHider-v${{ needs.build.outputs.release-version }}
+          path: publish
+
+      - name: Update manifest.json
+        run: |
+          TARGETABI="10.10.0.0"
+          VERSION="${{ needs.build.outputs.release-version }}"
+          TAG="${{ needs.build.outputs.tag-name }}"
+          TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          ZIP_FILE="publish/Jellyfin.TaskHider-v${VERSION}.zip"
+          CHECKSUM=$(md5sum "$ZIP_FILE" | awk '{print $1}')
+          SOURCE_URL="https://github.com/${{ github.repository_owner }}/${{ github.event.repository.name }}/releases/download/${TAG}/Jellyfin.TaskHider-v${VERSION}.zip"
+
+          git fetch origin tag "$TAG" --no-tags
+          CHANGELOG=$(git log -1 --pretty=format:"- %s (%h)" "$TAG")
+
+          jq --arg version "$VERSION" \
+             --arg changelog "$CHANGELOG" \
+             --arg targetAbi "$TARGETABI" \
+             --arg sourceUrl "$SOURCE_URL" \
+             --arg checksum "$CHECKSUM" \
+             --arg timestamp "$TIMESTAMP" \
+             '.[0].versions |= (
+                [{
+                  "version": $version,
+                  "changelog": $changelog,
+                  "targetAbi": $targetAbi,
+                  "sourceUrl": $sourceUrl,
+                  "checksum": $checksum,
+                  "timestamp": $timestamp
+                }] + (map(select(.version != $version)))
+              )' manifest.json > manifest.json.temp && mv manifest.json.temp manifest.json
+
+      - name: Commit manifest.json
+        run: |
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git add manifest.json
+          git commit -m "chore(release): manifest update v${{ needs.build.outputs.release-version }}" || echo "No changes to commit"
+          git push origin main
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build.outputs.tag-name }}
+          name: v${{ needs.build.outputs.release-version }}
+          body: "Release v${{ needs.build.outputs.release-version }}"
+          draft: false
+          prerelease: false
+          files: publish/Jellyfin.TaskHider-v${{ needs.build.outputs.release-version }}.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
